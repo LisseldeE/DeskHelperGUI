@@ -2,9 +2,10 @@ __pycache__/
 .idea/
 output/
 标记文件/
+install_exe/
 
 *.exe
+*.json
 
-config.json
 功能参照.py
 1.txt

@@ -702,8 +702,32 @@ class MainWindow(QMainWindow):
         event.accept()
 
 
+def write_version_info():
+    """将版本信息写入config.json配置文件"""
+    try:
+        # 获取当前可执行文件路径
+        if getattr(sys, 'frozen', False):
+            # 打包后的exe路径
+            exe_path = sys.executable
+        else:
+            # 开发环境，使用脚本路径
+            exe_path = os.path.abspath(__file__)
+
+        # 使用ConfigManager写入版本信息
+        config = ConfigManager()
+        config.set('version', APP_VERSION)
+        config.set('exe_path', exe_path)
+        config.set('app_name', APP_NAME)
+        config.save_config()
+    except Exception:
+        pass  # 静默失败，不影响程序启动
+
+
 def main():
     """主函数"""
+    # 写入版本信息到配置文件
+    write_version_info()
+
     # 设置DPI缩放（必须在QApplication创建之前）
     setup_dpi_scaling()
 

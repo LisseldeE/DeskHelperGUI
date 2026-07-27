@@ -57,14 +57,18 @@ class ConfigManager:
         return self.DEFAULT_CONFIG.copy()
 
     def _merge_config(self, default, loaded):
-        """合并配置，保留默认值"""
+        """合并配置，保留默认值并接受新键"""
         result = default.copy()
         for key, value in loaded.items():
             if key in result:
+                # 已存在的键，进行合并或覆盖
                 if isinstance(value, dict) and isinstance(result[key], dict):
                     result[key] = self._merge_config(result[key], value)
                 else:
                     result[key] = value
+            else:
+                # 新键，直接添加
+                result[key] = value
         return result
 
     def save_config(self):
