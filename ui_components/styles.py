@@ -33,21 +33,19 @@ QMainWindow {
     font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
 }
 
-/* 分组框 */
+/* 分组框 - 扁平化设计，消除卡片套卡片感 */
 QGroupBox {
-    font-weight: bold;
+    font-weight: 600;
     font-size: 13px;
-    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
-    border: 1px solid #dee2e6;
-    border-radius: 8px;
-    margin-top: 12px;
-    padding-top: 8px;
-    background-color: white;
+    border: none;
+    margin-top: 16px;
+    padding: 0;
+    background-color: transparent;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
-    left: 12px;
-    padding: 0 8px;
+    left: 0;
+    padding: 0 0 6px 0;
     color: #495057;
 }
 

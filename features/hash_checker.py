@@ -9,7 +9,8 @@ import hashlib
 import threading
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QLineEdit, QComboBox, QGroupBox, QFileDialog, QApplication
+    QLineEdit, QComboBox, QGroupBox, QFileDialog, QApplication,
+    QStackedWidget, QPlainTextEdit
 )
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QDragEnterEvent, QDropEvent
@@ -56,8 +57,20 @@ class HashCheckerWidget(QWidget):
         layout.setSpacing(15)
         layout.setContentsMargins(20, 20, 20, 20)
 
-        # 文件选择区域
-        self._create_file_section(layout)
+        # 来源选择（文件/文本）
+        self._create_source_selector(layout)
+
+        # 输入区域（堆叠：文件/文本）
+        self.input_stack = QStackedWidget()
+
+        # 页面0: 文件选择
+        self._create_file_section()
+
+        # 页面1: 文本输入
+        self._create_text_section()
+
+        self.input_stack.setCurrentIndex(0)
+        layout.addWidget(self.input_stack)
 
         # 哈希值显示区域
         self._create_hash_section(layout)
@@ -73,8 +86,47 @@ class HashCheckerWidget(QWidget):
 
         self.setLayout(layout)
 
-    def _create_file_section(self, parent_layout):
-        """创建文件选择区域"""
+    def _create_source_selector(self, parent_layout):
+        """创建来源选择器"""
+        source_layout = QHBoxLayout()
+        self.source_label = QLabel(t('hash_source_label'))
+        self.source_label.setStyleSheet("font-size: 13px; color: #495057;")
+        source_layout.addWidget(self.source_label)
+
+        self.source_combo = QComboBox()
+        self.source_combo.addItems([t('hash_source_file'), t('hash_source_text')])
+        self.source_combo.setFixedHeight(30)
+        self.source_combo.setStyleSheet("""
+            QComboBox {
+                background-color: #e9ecef;
+                color: #495057;
+                border: 1px solid #ced4da;
+                border-radius: 6px;
+                padding: 0 8px;
+                font-size: 13px;
+                min-width: 100px;
+            }
+            QComboBox:hover {
+                background-color: #dee2e6;
+            }
+            QComboBox::drop-down {
+                border: none;
+                width: 20px;
+            }
+            QComboBox QAbstractItemView {
+                background-color: white;
+                border: 1px solid #ced4da;
+                selection-background-color: #339af0;
+                selection-color: white;
+            }
+        """)
+        self.source_combo.currentIndexChanged.connect(self._on_source_changed)
+        source_layout.addWidget(self.source_combo)
+        source_layout.addStretch()
+        parent_layout.addLayout(source_layout)
+
+    def _create_file_section(self):
+        """创建文件选择页面"""
         self.file_group = QGroupBox(t('hash_file_group'))
         file_layout = QVBoxLayout()
         file_layout.setContentsMargins(10, 15, 10, 15)
@@ -157,7 +209,87 @@ class HashCheckerWidget(QWidget):
         file_layout.addWidget(self.tip_label)
 
         self.file_group.setLayout(file_layout)
-        parent_layout.addWidget(self.file_group)
+        self.input_stack.addWidget(self.file_group)
+
+    def _create_text_section(self):
+        """创建文本输入页面"""
+        self.text_group = QGroupBox(t('hash_text_group'))
+        text_layout = QVBoxLayout()
+        text_layout.setContentsMargins(10, 15, 10, 15)
+        text_layout.setSpacing(10)
+
+        self.text_input = QPlainTextEdit()
+        self.text_input.setPlaceholderText(t('hash_text_placeholder'))
+        self.text_input.setAcceptDrops(False)
+        self.text_input.setStyleSheet("""
+            QPlainTextEdit {
+                background-color: #f8f9fa;
+                color: #495057;
+                border: 1px solid #dee2e6;
+                border-radius: 6px;
+                padding: 10px 12px;
+                font-size: 13px;
+                font-family: 'Consolas', 'Monaco', monospace;
+            }
+            QPlainTextEdit:focus {
+                border: 1px solid #339af0;
+            }
+        """)
+        text_layout.addWidget(self.text_input, 1)
+
+        # 按钮行（计算 + 清空并排，位于输入框下方）
+        btn_layout = QHBoxLayout()
+        btn_layout.addStretch()
+        self.calc_btn = AnimatedButton(t('hash_calculate'))
+        self.calc_btn.setMinimumWidth(80)
+        self.calc_btn.setFixedHeight(36)
+        self.calc_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #339af0;
+                color: white;
+                border: none;
+                border-radius: 6px;
+                font-size: 13px;
+                font-weight: 500;
+                padding: 0 16px;
+            }
+            QPushButton:hover {
+                background-color: #228be6;
+            }
+            QPushButton:pressed {
+                background-color: #1c7ed6;
+            }
+        """)
+        self.calc_btn.clicked.connect(self._calculate_text_hash)
+        btn_layout.addWidget(self.calc_btn)
+
+        self.text_clear_btn = AnimatedButton(t('hash_clear'))
+        self.text_clear_btn.setMinimumWidth(80)
+        self.text_clear_btn.setFixedHeight(36)
+        self.text_clear_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #868e96;
+                color: white;
+                border: none;
+                border-radius: 6px;
+                font-size: 13px;
+                font-weight: 500;
+                padding: 0 12px;
+            }
+            QPushButton:hover {
+                background-color: #495057;
+            }
+            QPushButton:pressed {
+                background-color: #343a40;
+            }
+        """)
+        self.text_clear_btn.clicked.connect(self._clear_text)
+        btn_layout.addWidget(self.text_clear_btn)
+
+        text_layout.addLayout(btn_layout)
+
+        self.text_group.setLayout(text_layout)
+        self.input_stack.addWidget(self.text_group)
 
     def _create_hash_section(self, parent_layout):
         """创建哈希值显示区域"""
@@ -339,6 +471,12 @@ class HashCheckerWidget(QWidget):
     def _load_config(self):
         """加载配置"""
         if self.config:
+            # 加载来源类型
+            source_type = self.config.get('hash_checker.source', 'file')
+            if source_type == 'text':
+                self.source_combo.setCurrentIndex(1)
+                self.input_stack.setCurrentIndex(1)
+
             # 加载哈希模式
             hash_mode = self.config.get('hash_checker.mode', 'MD5')
             index = self.hash_mode_combo.findText(hash_mode)
@@ -356,6 +494,8 @@ class HashCheckerWidget(QWidget):
         """保存配置"""
         if self.config:
             self.config.set('hash_checker.mode', self.hash_mode_combo.currentText())
+            source = 'text' if self.source_combo.currentIndex() == 1 else 'file'
+            self.config.set('hash_checker.source', source)
             self.config.save_config()
 
     def dragEnterEvent(self, event: QDragEnterEvent):
@@ -373,18 +513,22 @@ class HashCheckerWidget(QWidget):
 
         # 获取第一个文件
         first_path = urls[0].toLocalFile()
-        if os.path.isfile(first_path):
-            # 清除上次计算的哈希值
-            self.current_hash = ""
-            self.hash_value_input.clear()
-            self._update_result('waiting')
-            
-            self.selected_file = first_path
-            self.file_input.setText(first_path)
-            self._calculate_hash()
-        else:
-            # 不是文件，显示提示
+        if not os.path.isfile(first_path):
             self.warning_requested.emit(t('hash_file_only'))
+            return
+
+        # 如果在文本模式，自动切换到文件哈希模式
+        if self.source_combo.currentIndex() != 0:
+            self.source_combo.setCurrentIndex(0)
+
+        # 加载文件并计算
+        self.current_hash = ""
+        self.hash_value_input.clear()
+        self._update_result('waiting')
+        
+        self.selected_file = first_path
+        self.file_input.setText(first_path)
+        self._calculate_file_hash()
 
     def _browse_file(self):
         """浏览选择文件"""
@@ -395,6 +539,10 @@ class HashCheckerWidget(QWidget):
             t('hash_all_files')
         )
         if file_path:
+            # 如果在文本模式，自动切换到文件哈希模式
+            if self.source_combo.currentIndex() != 0:
+                self.source_combo.setCurrentIndex(0)
+
             # 清除上次计算的哈希值
             self.current_hash = ""
             self.hash_value_input.clear()
@@ -402,7 +550,7 @@ class HashCheckerWidget(QWidget):
             
             self.selected_file = file_path
             self.file_input.setText(file_path)
-            self._calculate_hash()
+            self._calculate_file_hash()
 
     def _clear_file(self):
         """清空文件选择"""
@@ -413,13 +561,44 @@ class HashCheckerWidget(QWidget):
         self.verify_input.clear()
         self._update_result('waiting')
 
+    def _clear_text(self):
+        """清空文本输入"""
+        self.current_hash = ""
+        self.text_input.clear()
+        self.hash_value_input.clear()
+        self.verify_input.clear()
+        self._update_result('waiting')
+
+    def _on_source_changed(self, index):
+        """来源类型切换"""
+        self.input_stack.setCurrentIndex(index)
+        self._save_config()
+
+        # 清空上次计算结果
+        self.current_hash = ""
+        self.hash_value_input.clear()
+        self.verify_input.clear()
+        self._update_result('waiting')
+
+        # 如果来源是文本且有内容，自动计算
+        if index == 1 and self.text_input.toPlainText().strip():
+            self._calculate_text_hash()
+        # 如果来源是文件且有文件，自动计算
+        elif index == 0 and self.selected_file:
+            self._calculate_file_hash()
+
     def _on_mode_changed(self, mode):
         """哈希模式改变"""
         self._save_config()
-        if self.selected_file and not self.is_calculating:
-            self._calculate_hash()
+        source = self.source_combo.currentIndex()
+        if source == 0:  # 文件模式
+            if self.selected_file and not self.is_calculating:
+                self._calculate_file_hash()
+        else:  # 文本模式
+            if self.text_input.toPlainText().strip():
+                self._calculate_text_hash()
 
-    def _calculate_hash(self):
+    def _calculate_file_hash(self):
         """计算文件哈希值"""
         if not self.selected_file or self.is_calculating:
             return
@@ -457,6 +636,24 @@ class HashCheckerWidget(QWidget):
 
         thread = threading.Thread(target=calculate, daemon=True)
         thread.start()
+
+    def _calculate_text_hash(self):
+        """计算文本哈希值"""
+        text = self.text_input.toPlainText()
+        if not text.strip():
+            self.warning_requested.emit(t('hash_text_empty'))
+            return
+
+        algorithm = self.hash_mode_combo.currentText()
+        hash_func = self.HASH_ALGORITHMS[algorithm]
+        hasher = hash_func()
+        hasher.update(text.encode('utf-8'))
+        self.current_hash = hasher.hexdigest()
+        self.hash_value_input.setText(self.current_hash)
+        self.copy_btn.setEnabled(True)
+
+        # 重新校验
+        self._on_verify_changed(self.verify_input.text())
 
     def _copy_hash(self):
         """复制哈希值到剪贴板"""
@@ -521,19 +718,32 @@ class HashCheckerWidget(QWidget):
         self.lang = lang
         set_language(lang)
 
+        # 更新来源选择器
+        self.source_label.setText(t('hash_source_label'))
+        current_source = self.source_combo.currentIndex()
+        self.source_combo.blockSignals(True)
+        self.source_combo.clear()
+        self.source_combo.addItems([t('hash_source_file'), t('hash_source_text')])
+        self.source_combo.setCurrentIndex(current_source)
+        self.source_combo.blockSignals(False)
+
         # 更新GroupBox标题
         self.file_group.setTitle(t('hash_file_group'))
+        self.text_group.setTitle(t('hash_text_group'))
         self.hash_group.setTitle(t('hash_value_group'))
         self.verify_group.setTitle(t('hash_verify_group'))
 
         # 更新输入框提示
         self.file_input.setPlaceholderText(t('hash_file_placeholder'))
+        self.text_input.setPlaceholderText(t('hash_text_placeholder'))
         self.hash_value_input.setPlaceholderText(t('hash_value_placeholder'))
         self.verify_input.setPlaceholderText(t('hash_verify_placeholder'))
 
         # 更新按钮文本
         self.browse_btn.setText(t('hash_browse'))
         self.clear_btn.setText(t('hash_clear'))
+        self.calc_btn.setText(t('hash_calculate'))
+        self.text_clear_btn.setText(t('hash_clear'))
         self.copy_btn.setText(t('hash_copy'))
         self.verify_clear_btn.setText(t('hash_clear'))
 

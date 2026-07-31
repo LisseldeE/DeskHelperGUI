@@ -761,16 +761,6 @@ class ImageProcessorWidget(QWidget):
         id_photo_layout.addWidget(self.id_photo_count_label)
 
         self.id_photo_group.setLayout(id_photo_layout)
-        self.id_photo_group.setStyleSheet("""
-            QGroupBox {
-                font-weight: normal;
-                border: 1px solid #dee2e6;
-                border-radius: 8px;
-                margin-top: 0px;
-                padding-top: 0px;
-                background-color: white;
-            }
-        """)
         self.id_photo_group.setVisible(False)
         layout.addWidget(self.id_photo_group)
 
@@ -954,8 +944,8 @@ class ImageProcessorWidget(QWidget):
         self.compress_group.setVisible(mode_id == 2)
         self.id_photo_group.setVisible(mode_id == 3)
         
-        # 证件照排版模式下，触发预览更新
-        if mode_id == 3 and self.original_image is not None:
+        # 切换模式后实时刷新预览
+        if self.original_image is not None:
             self._schedule_preview()
 
     def _on_angle_changed(self, index):

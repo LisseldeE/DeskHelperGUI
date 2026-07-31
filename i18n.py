@@ -18,7 +18,7 @@ LANGUAGES = {
         'feature_file_extractor': '文件名提取',
 
         # 关于对话框
-        'about_version': '版本：R6',
+        'about_version': '版本：{}',
         'about_desc': '桌面办公小助手，提供多种快捷实用功能，让日常办公更高效',
         'about_author': '作者：Lisselde_E',
         'about_feedback': '问题反馈',
@@ -307,6 +307,13 @@ LANGUAGES = {
         'hash_result_mismatch': '校验失败！哈希值不匹配',
         'hash_select_file': '选择文件',
         'hash_all_files': '所有文件',
+        'hash_source_label': '来源：',
+        'hash_source_file': '文件哈希',
+        'hash_source_text': '文本哈希',
+        'hash_text_group': '文本输入',
+        'hash_text_placeholder': '在此输入要计算哈希值的文本...',
+        'hash_calculate': '计算',
+        'hash_text_empty': '请输入文本',
 
         # 二维码工具
         'feature_qr_tool': '二维码工具',
@@ -509,7 +516,7 @@ LANGUAGES = {
         'feature_file_extractor': 'File Name Extractor',
 
         # 关于对话框
-        'about_version': 'Version: R6',
+        'about_version': 'Version: {}',
         'about_desc': 'A compact desktop toolset offering quick utilities for more efficient daily office work',
         'about_author': 'Author: Lisselde_E',
         'about_feedback': 'Feedback',
@@ -798,6 +805,13 @@ LANGUAGES = {
         'hash_result_mismatch': 'Verification failed! Hash mismatch',
         'hash_select_file': 'Select File',
         'hash_all_files': 'All Files',
+        'hash_source_label': 'Source:',
+        'hash_source_file': 'File Hash',
+        'hash_source_text': 'Text Hash',
+        'hash_text_group': 'Text Input',
+        'hash_text_placeholder': 'Enter text to hash...',
+        'hash_calculate': 'Calculate',
+        'hash_text_empty': 'Please enter text',
 
         # QR Tool
         'feature_qr_tool': 'QR Tool',

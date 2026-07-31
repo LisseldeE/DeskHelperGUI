@@ -25,7 +25,7 @@ from ui_components.clickable_label import ClickableLabel
 
 # 项目信息
 APP_NAME = "DeskHelperGUI"
-APP_VERSION = "R6"
+APP_VERSION = "R6.3"
 APP_AUTHOR = "Lisselde_E"
 APP_AUTHOR_LINK = "https://lisseldee.github.io/#4"  # 作者主页链接
 
@@ -71,7 +71,7 @@ class AboutDialog(QDialog):
         layout.addWidget(title_label)
 
         # 版本信息
-        version_label = QLabel(t('about_version'))
+        version_label = QLabel(t('about_version', APP_VERSION))
         version_label.setStyleSheet("font-size: 13px; color: #495057;")
         version_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(version_label)
@@ -191,6 +191,16 @@ class AboutDialog(QDialog):
         """打开作者主页链接（查看详情）"""
         QDesktopServices.openUrl(QUrl(APP_AUTHOR_LINK))
 
+    @staticmethod
+    def _parse_version(version_str):
+        """解析版本号字符串，返回 (major, minor) 元组，支持 R6 或 R6.3 格式"""
+        match = re.search(r'R(\d+)(?:\.(\d+))?', version_str)
+        if match:
+            major = int(match.group(1))
+            minor = int(match.group(2)) if match.group(2) else 0
+            return (major, minor)
+        return None
+
     def _check_update(self):
         """检查更新（根据语言选择 API 源）"""
         checking_text = t('about_check_update')
@@ -216,34 +226,24 @@ class AboutDialog(QDialog):
 
             # 遍历所有 tags，找到版本号最大的那个
             latest_tag = None
-            latest_version_num = -1
+            latest_version = None
             
             for tag in data:
                 tag_name = tag.get('name', '')
-                version_match = re.search(r'R(\d+)', tag_name)
-                if version_match:
-                    version_num = int(version_match.group(1))
-                    if version_num > latest_version_num:
-                        latest_version_num = version_num
-                        latest_tag = tag_name
+                parsed = self._parse_version(tag_name)
+                if parsed is not None and (latest_version is None or parsed > latest_version):
+                    latest_version = parsed
+                    latest_tag = tag_name
 
             if latest_tag is None:
                 QMessageBox.warning(self, checking_text, t('about_remote_parse_error'))
                 return
 
             # 解析当前版本号
-            current_version_match = re.search(r'R(\d+)', APP_VERSION)
-            if not current_version_match:
+            current_version = self._parse_version(APP_VERSION)
+            if current_version is None:
                 QMessageBox.warning(self, checking_text, t('about_parse_error'))
                 return
-            current_version = int(current_version_match.group(1))
-
-            # 解析远程版本号
-            latest_version_match = re.search(r'R(\d+)', latest_tag)
-            if not latest_version_match:
-                QMessageBox.warning(self, checking_text, t('about_remote_parse_error'))
-                return
-            latest_version = int(latest_version_match.group(1))
 
             # 比较版本号
             if latest_version > current_version:
