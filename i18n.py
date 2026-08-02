@@ -269,6 +269,10 @@ LANGUAGES = {
 
         # PDF转Word
         'pdf_to_word': '转Word',
+        'pdf_img_to_pdf': '图片生成PDF',
+        'pdf_img_tip': '支持 PNG、JPG、JPEG 格式图片，可拖拽排序',
+        'pdf_img_pdf_done': '图片已成功生成PDF！\n文件已保存至：{}',
+        'pdf_img_pdf_failed': '图片生成PDF失败：{}',
         'pdf_word_settings': 'Word转换设置',
         'pdf_page_range': '页面范围：',
         'pdf_page_range_all': '全部页面',
@@ -767,6 +771,10 @@ LANGUAGES = {
 
         # PDF转Word
         'pdf_to_word': 'To Word',
+        'pdf_img_to_pdf': 'Images to PDF',
+        'pdf_img_tip': 'Supports PNG, JPG, JPEG images, drag to reorder',
+        'pdf_img_pdf_done': 'Images converted to PDF!\nFile saved to: {}',
+        'pdf_img_pdf_failed': 'Image to PDF failed: {}',
         'pdf_word_settings': 'Word Conversion Settings',
         'pdf_page_range': 'Page Range:',
         'pdf_page_range_all': 'All Pages',

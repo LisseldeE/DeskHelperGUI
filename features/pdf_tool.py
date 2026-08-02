@@ -29,6 +29,9 @@ from .utils import get_unique_filepath
 # PyMuPDF延迟导入
 HAS_PYMUPDF = None
 
+# 支持的图片扩展名
+IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg'}
+
 
 class FileListItemWidget(QFrame):
     """文件列表项widget，包含文件名和删除按钮"""
@@ -104,10 +107,12 @@ class FileListItemWidget(QFrame):
 
 
 class DragDropListWidget(QListWidget):
-    """支持拖拽排序的文件列表widget"""
+    """支持拖拽排序和外部文件拖入的文件列表widget"""
 
     # 文件顺序改变信号
     order_changed = pyqtSignal()
+    # 外部文件拖入信号
+    files_dropped = pyqtSignal(list)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -120,8 +125,20 @@ class DragDropListWidget(QListWidget):
 
     def dropEvent(self, event):
         """拖拽放下事件"""
+        mime = event.mimeData()
+        # 检查是否来自外部拖拽（文件管理器拖入的文件）
+        if mime.hasUrls():
+            files = []
+            for url in mime.urls():
+                file_path = url.toLocalFile()
+                if os.path.isfile(file_path):
+                    files.append(file_path)
+            if files:
+                self.files_dropped.emit(files)
+            event.acceptProposedAction()
+            return
+        # 内部排序
         super().dropEvent(event)
-        # 触发顺序改变信号
         self.order_changed.emit()
 
 
@@ -283,6 +300,7 @@ class PDFToolWidget(QWidget):
             }
         """)
         self.file_list_widget.order_changed.connect(self._on_order_changed)
+        self.file_list_widget.files_dropped.connect(self._on_files_dropped)
         layout.addWidget(self.file_list_widget, 1)
 
         # 文件数量和输出路径显示（水平布局）
@@ -387,6 +405,23 @@ class PDFToolWidget(QWidget):
         """)
         self.operation_group.addButton(self.word_radio, 3)
         mode_layout.addWidget(self.word_radio)
+
+        # 图片生成PDF（默认隐藏，拖入图片时显示）
+        self.img_to_pdf_radio = QRadioButton(t('pdf_img_to_pdf'))
+        self.img_to_pdf_radio.setStyleSheet("""
+            QRadioButton {
+                color: #495057;
+                font-size: 13px;
+                spacing: 8px;
+            }
+            QRadioButton::indicator {
+                width: 16px;
+                height: 16px;
+            }
+        """)
+        self.operation_group.addButton(self.img_to_pdf_radio, 4)
+        self.img_to_pdf_radio.setVisible(False)
+        mode_layout.addWidget(self.img_to_pdf_radio)
 
         self.mode_group.setLayout(mode_layout)
         layout.addWidget(self.mode_group)
@@ -626,12 +661,12 @@ class PDFToolWidget(QWidget):
             self._loading_config = False
 
     def _browse_file(self):
-        """浏览选择PDF文件"""
+        """浏览选择PDF或图片文件"""
         file_paths = QFileDialog.getOpenFileNames(
             self,
             t('pdf_select_file'),
             "",
-            f"{t('pdf_files')} (*.pdf);;{t('pdf_all_files')} (*.*)"
+            f"{t('pdf_files')} (*.pdf *.png *.jpg *.jpeg);;{t('pdf_all_files')} (*.*)"
         )[0]
         
         if file_paths:
@@ -651,6 +686,39 @@ class PDFToolWidget(QWidget):
         else:
             self.compress_settings_group.setVisible(False)
             self.word_settings_group.setVisible(False)
+
+    def _update_image_mode(self):
+        """根据文件列表中的图片文件更新操作模式显示"""
+        # 检查列表中是否有图片文件
+        has_images = any(
+            os.path.splitext(f)[1].lower() in IMAGE_EXTENSIONS
+            for f in self.file_list
+        )
+
+        if has_images:
+            # 进入图片模式：仅显示"图片生成PDF"选项并锁定
+            self.merge_radio.setVisible(False)
+            self.split_radio.setVisible(False)
+            self.compress_radio.setVisible(False)
+            self.word_radio.setVisible(False)
+            self.img_to_pdf_radio.setVisible(True)
+            self.img_to_pdf_radio.setChecked(True)
+            self.compress_settings_group.setVisible(False)
+            self.word_settings_group.setVisible(False)
+            self.tip_label.setText(t('pdf_img_tip'))
+        else:
+            # 退出图片模式：恢复默认选项
+            self.merge_radio.setVisible(True)
+            self.split_radio.setVisible(True)
+            self.compress_radio.setVisible(True)
+            self.word_radio.setVisible(True)
+            self.img_to_pdf_radio.setVisible(False)
+            # 确保有默认选中项
+            if not any(r.isChecked() for r in [self.merge_radio, self.split_radio,
+                                                self.compress_radio, self.word_radio]):
+                self.merge_radio.setChecked(True)
+            self._on_operation_changed(self.operation_group.checkedButton())
+            self.tip_label.setText(t('pdf_import_tip'))
 
     def _on_page_range_changed(self, button):
         """页面范围选择变化"""
@@ -683,6 +751,9 @@ class PDFToolWidget(QWidget):
         
         # 更新文件数量
         self.file_count_label.setText(t('pdf_file_count', len(self.file_list)))
+        
+        # 根据文件列表中的图片更新操作模式
+        self._update_image_mode()
 
     def _on_order_changed(self):
         """文件顺序改变回调"""
@@ -696,6 +767,17 @@ class PDFToolWidget(QWidget):
                 widget.update_row_index(i)
         
         self.file_list = new_file_list
+
+    def _on_files_dropped(self, files):
+        """处理外部文件拖入"""
+        filtered = []
+        for f in files:
+            ext = os.path.splitext(f)[1].lower()
+            if ext == '.pdf' or ext in IMAGE_EXTENSIONS:
+                filtered.append(f)
+        if filtered:
+            self.file_list.extend(filtered)
+            self._update_file_list()
 
     def _on_delete_item(self, row_index):
         """删除文件项"""
@@ -713,8 +795,8 @@ class PDFToolWidget(QWidget):
         # 检查所需库
         operation = self.operation_group.checkedId()
         
-        # 合并、拆分、压缩需要PyMuPDF
-        if operation in [0, 1, 2]:
+        # 合并、拆分、压缩、图片生成PDF需要PyMuPDF
+        if operation in [0, 1, 2, 4]:
             if not self._check_pymupdf():
                 self.warning_requested.emit(t('pdf_need_pymupdf'))
                 return
@@ -780,6 +862,8 @@ class PDFToolWidget(QWidget):
                 self._compress_pdfs(save_path, quality_index)
             elif operation == 3:  # 转Word
                 self._pdf_to_word(save_path, page_range_type, page_range_text)
+            elif operation == 4:  # 图片生成PDF
+                self._images_to_pdf(save_path)
         except Exception as e:
             self.operation_finished.emit(False, str(e))
         finally:
@@ -1027,6 +1111,53 @@ class PDFToolWidget(QWidget):
         except Exception as e:
             self.operation_finished.emit(False, t('pdf_word_failed', str(e)))
     
+    def _images_to_pdf(self, save_path):
+        """将图片列表按顺序生成单个PDF文件，每张图片一页，自动适应页面大小"""
+        import fitz
+        
+        try:
+            doc = fitz.open()
+            page_width, page_height = 595, 842  # A4尺寸（点）
+            
+            total = len(self.file_list)
+            for i, img_path in enumerate(self.file_list):
+                ext = os.path.splitext(img_path)[1].lower()
+                if ext not in IMAGE_EXTENSIONS:
+                    continue  # 跳过非图片文件
+                
+                # 获取图片尺寸
+                pix = fitz.Pixmap(img_path)
+                img_width, img_height = pix.width, pix.height
+                # 释放pixmap资源
+                pix = None
+                
+                # 计算缩放比例，保持宽高比，居中显示
+                scale = min(page_width / img_width, page_height / img_height)
+                new_width = img_width * scale
+                new_height = img_height * scale
+                x = (page_width - new_width) / 2
+                y = (page_height - new_height) / 2
+                
+                # 创建新页面并插入图片
+                page = doc.new_page(width=page_width, height=page_height)
+                page.insert_image(fitz.Rect(x, y, x + new_width, y + new_height), filename=img_path)
+                
+                # 更新进度
+                progress = int((i + 1) / total * 100)
+                self.progress_updated.emit(progress)
+            
+            # 保存PDF
+            output_name = "images.pdf"
+            output_path = os.path.join(save_path, output_name)
+            output_path = get_unique_filepath(output_path)
+            doc.save(output_path)
+            doc.close()
+            
+            self.operation_finished.emit(True, t('pdf_img_pdf_done', os.path.basename(output_path)))
+            
+        except Exception as e:
+            self.operation_finished.emit(False, t('pdf_img_pdf_failed', str(e)))
+    
     def _check_scanned_pdf(self, pdf_doc):
         """检查PDF是否为扫描版(图片PDF)
         
@@ -1129,6 +1260,7 @@ class PDFToolWidget(QWidget):
         self.split_radio.setText(t('pdf_split'))
         self.compress_radio.setText(t('pdf_compress'))
         self.word_radio.setText(t('pdf_to_word'))
+        self.img_to_pdf_radio.setText(t('pdf_img_to_pdf'))
         self.compress_settings_group.setTitle(t('pdf_compress_settings'))
         self.quality_combo.setItemText(0, t('pdf_quality_high'))
         self.quality_combo.setItemText(1, t('pdf_quality_medium'))
@@ -1158,7 +1290,8 @@ class PDFToolWidget(QWidget):
         files = []
         for url in event.mimeData().urls():
             file_path = url.toLocalFile()
-            if os.path.isfile(file_path) and file_path.lower().endswith('.pdf'):
+            ext = os.path.splitext(file_path)[1].lower()
+            if os.path.isfile(file_path) and (ext == '.pdf' or ext in IMAGE_EXTENSIONS):
                 files.append(file_path)
         
         if files:
