@@ -24,9 +24,6 @@ from .utils import get_unique_filepath
 # PIL延迟导入
 HAS_PIL = None
 
-# PyMuPDF延迟导入
-HAS_PYMUPDF = None
-
 
 # ICO尺寸选项
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
@@ -208,7 +205,7 @@ class FormatConverterWidget(QWidget):
         format_layout.addWidget(self.format_label)
 
         self.format_combo = QComboBox()
-        self.format_combo.addItems(['JPG', 'PNG', 'ICO', 'BMP', 'GIF', 'WebP', 'PDF→JPG', 'PDF→PNG'])
+        self.format_combo.addItems(['JPG', 'PNG', 'ICO', 'BMP', 'GIF', 'WebP'])
         self.format_combo.setFixedHeight(30)
         self.format_combo.setStyleSheet("""
             QComboBox {
@@ -468,7 +465,7 @@ class FormatConverterWidget(QWidget):
                 self,
                 t('converter_select_file'),
                 "",
-                f"{t('converter_image_files')} (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.ico *.pdf);;{t('converter_all_files')} (*.*)"
+                f"{t('converter_image_files')} (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.ico);;{t('converter_all_files')} (*.*)"
             )[0]
             if file_path:
                 self.file_input.setText(file_path)
@@ -489,7 +486,7 @@ class FormatConverterWidget(QWidget):
     def _scan_folder(self, folder_path):
         """扫描文件夹中的图片文件"""
         self.file_list = []
-        supported_extensions = ['.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp', '.ico', '.pdf']
+        supported_extensions = ['.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp', '.ico']
         
         for root, dirs, files in os.walk(folder_path):
             for file in files:
@@ -522,31 +519,13 @@ class FormatConverterWidget(QWidget):
 
     def _update_format_options(self):
         """根据文件类型动态更新格式选项"""
-        # 检测文件类型
-        has_pdf = False
-        only_pdf = False
-        
-        if self.file_list:
-            pdf_files = [f for f in self.file_list if os.path.splitext(f)[1].lower() == '.pdf']
-            has_pdf = len(pdf_files) > 0
-            only_pdf = len(pdf_files) == len(self.file_list)
-        
         # 保存当前选择
         current_format = self.format_combo.currentText()
-        
+
         # 清空并重新添加选项
         self.format_combo.clear()
-        
-        if only_pdf:
-            # 只有PDF文件时，只显示PDF转换选项
-            self.format_combo.addItems(['PDF→JPG', 'PDF→PNG'])
-        elif has_pdf:
-            # 有PDF也有其他文件，显示所有选项
-            self.format_combo.addItems(['JPG', 'PNG', 'ICO', 'BMP', 'GIF', 'WebP', 'PDF→JPG', 'PDF→PNG'])
-        else:
-            # 没有PDF文件时，隐藏PDF转换选项
-            self.format_combo.addItems(['JPG', 'PNG', 'ICO', 'BMP', 'GIF', 'WebP'])
-        
+        self.format_combo.addItems(['JPG', 'PNG', 'ICO', 'BMP', 'GIF', 'WebP'])
+
         # 尝试恢复之前的选择（如果仍然有效）
         index = self.format_combo.findText(current_format)
         if index >= 0:
@@ -554,7 +533,7 @@ class FormatConverterWidget(QWidget):
         else:
             # 默认选择第一个
             self.format_combo.setCurrentIndex(0)
-        
+
         # 触发格式变化事件
         self._on_format_changed(self.format_combo.currentText())
 
@@ -570,33 +549,19 @@ class FormatConverterWidget(QWidget):
         """开始转换"""
         # 获取目标格式
         target_format = self.format_combo.currentText().lower()
-        
-        # PDF转换需要检查PyMuPDF库
-        if 'pdf' in target_format:
-            global HAS_PYMUPDF
-            if HAS_PYMUPDF is None:
-                try:
-                    import fitz
-                    HAS_PYMUPDF = True
-                except ImportError:
-                    HAS_PYMUPDF = False
-            
-            if not HAS_PYMUPDF:
-                self.warning_requested.emit(t('converter_need_pymupdf'))
-                return
-        else:
-            # 图片转换需要检查PIL库
-            global HAS_PIL
-            if HAS_PIL is None:
-                try:
-                    from PIL import Image
-                    HAS_PIL = True
-                except ImportError:
-                    HAS_PIL = False
-            
-            if not HAS_PIL:
-                self.warning_requested.emit(t('converter_need_pil'))
-                return
+
+        # 图片转换需要检查PIL库
+        global HAS_PIL
+        if HAS_PIL is None:
+            try:
+                from PIL import Image
+                HAS_PIL = True
+            except ImportError:
+                HAS_PIL = False
+
+        if not HAS_PIL:
+            self.warning_requested.emit(t('converter_need_pil'))
+            return
 
         # 验证文件列表
         if not self.file_list:
@@ -647,62 +612,31 @@ class FormatConverterWidget(QWidget):
         """执行文件转换（在线程中运行）"""
         success_count = 0
         error_messages = []
-        
-        # 判断是否为PDF转换
-        is_pdf_conversion = 'pdf' in target_format
-        
-        if is_pdf_conversion:
-            # PDF转图片
-            import fitz  # PyMuPDF
-            
-            # 获取目标图片格式
-            image_format = target_format.split('→')[1] if '→' in target_format else 'jpg'
-            
-            for i, file_path in enumerate(file_list):
-                try:
-                    # 检查是否为PDF文件
-                    ext = os.path.splitext(file_path)[1].lower()
-                    if ext != '.pdf':
-                        error_messages.append(f"{os.path.basename(file_path)}: 不是PDF文件")
-                        continue
-                    
+
+        # 图片格式转换
+        from PIL import Image
+
+        for i, file_path in enumerate(file_list):
+            try:
+                # 打开图片
+                with Image.open(file_path) as img:
                     # 获取原始文件名（不带扩展名）
                     original_name = os.path.splitext(os.path.basename(file_path))[0]
-                    
-                    # 转换PDF
-                    page_count = self._convert_pdf_to_image(file_path, save_path, original_name, image_format)
+
+                    # 根据目标格式处理
+                    if target_format == 'ico':
+                        # ICO格式：强制1:1比例
+                        self._convert_to_ico(img, save_path, original_name, ico_size)
+                    else:
+                        # 其他格式：保留原始比例
+                        self._convert_to_other(img, save_path, original_name, target_format)
+
                     success_count += 1
-                    
-                except Exception as e:
-                    error_messages.append(f"{os.path.basename(file_path)}: {str(e)}")
-                
-                # 更新进度
-                self.progress_updated.emit(i + 1)
-        else:
-            # 图片格式转换
-            from PIL import Image
-            
-            for i, file_path in enumerate(file_list):
-                try:
-                    # 打开图片
-                    with Image.open(file_path) as img:
-                        # 获取原始文件名（不带扩展名）
-                        original_name = os.path.splitext(os.path.basename(file_path))[0]
-                        
-                        # 根据目标格式处理
-                        if target_format == 'ico':
-                            # ICO格式：强制1:1比例
-                            self._convert_to_ico(img, save_path, original_name, ico_size)
-                        else:
-                            # 其他格式：保留原始比例
-                            self._convert_to_other(img, save_path, original_name, target_format)
-                        
-                        success_count += 1
-                except Exception as e:
-                    error_messages.append(f"{os.path.basename(file_path)}: {str(e)}")
-                
-                # 更新进度
-                self.progress_updated.emit(i + 1)
+            except Exception as e:
+                error_messages.append(f"{os.path.basename(file_path)}: {str(e)}")
+
+            # 更新进度
+            self.progress_updated.emit(i + 1)
         
         # 转换完成（简化消息，只显示路径）
         if success_count == len(file_list):
@@ -777,45 +711,6 @@ class FormatConverterWidget(QWidget):
             save_kwargs['optimize'] = True
         
         img.save(output_path, format=pil_format, **save_kwargs)
-
-    def _convert_pdf_to_image(self, pdf_path, save_path, original_name, image_format):
-        """将PDF转换为图片"""
-        import fitz  # PyMuPDF
-        
-        # 打开PDF文件
-        doc = fitz.open(pdf_path)
-        page_count = len(doc)
-        
-        # 遍历每一页
-        for page_num in range(page_count):
-            page = doc[page_num]
-            
-            # 设置渲染参数（高分辨率）
-            zoom = 2.0  # 缩放因子，提高分辨率
-            mat = fitz.Matrix(zoom, zoom)
-            
-            # 渲染页面为图片
-            pix = page.get_pixmap(matrix=mat)
-            
-            # 生成输出文件名（多页时添加页码）
-            if page_count == 1:
-                output_name = original_name
-            else:
-                output_name = f"{original_name}_page{page_num + 1}"
-            
-            # 保存图片
-            output_path = os.path.join(save_path, f"{output_name}.{image_format}")
-            
-            # 处理文件名冲突（Windows风格：文件名（1））
-            output_path = get_unique_filepath(output_path)
-            
-            if image_format.lower() == 'jpg' or image_format.lower() == 'jpeg':
-                pix.save(output_path, "jpeg")
-            else:
-                pix.save(output_path, image_format.lower())
-        
-        doc.close()
-        return page_count
 
     def on_convert_finished(self, success, message):
         """转换完成回调"""

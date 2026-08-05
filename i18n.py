@@ -288,6 +288,15 @@ LANGUAGES = {
         'pdf_page_range_invalid': '页面范围格式错误，请使用正确的格式\n例如: 1-5, 8, 10-12',
         'pdf_scanned_warning': '警告: 扫描PDF(图片PDF)转换效果较差\n建议使用OCR工具先识别文字',
 
+        # PDF转为图片
+        'pdf_to_image': '转为图片',
+        'pdf_image_settings': '图片转换设置',
+        'pdf_image_format': '图片格式：',
+        'pdf_image_done': 'PDF转图片完成！\n文件已保存至：{}',
+        'pdf_image_partial': 'PDF转图片完成 {} / {} 个文件\n文件已保存至：{}',
+        'pdf_image_failed': 'PDF转图片失败：{}',
+        'pdf_mixed_type_warning': '无法同时添加PDF和图片文件\n请先清空列表或保持文件类型一致',
+
         # 哈希校验
         'hash_file_group': '文件选择',
         'hash_file_placeholder': '拖拽文件到此处，或点击右侧按钮选择',
@@ -789,6 +798,15 @@ LANGUAGES = {
         'pdf_file_process_failed': 'File processing failed: {}\nError: {}',
         'pdf_page_range_invalid': 'Invalid page range format, please use correct format\nExample: 1-5, 8, 10-12',
         'pdf_scanned_warning': 'Warning: Scanned PDF (image PDF) conversion quality may be poor\nRecommend using OCR tool first',
+
+        # PDF to Images
+        'pdf_to_image': 'To Images',
+        'pdf_image_settings': 'Image Conversion Settings',
+        'pdf_image_format': 'Image Format:',
+        'pdf_image_done': 'PDF to Image completed!\nFiles saved to: {}',
+        'pdf_image_partial': 'PDF to Image completed {} / {} files\nFiles saved to: {}',
+        'pdf_image_failed': 'PDF to Image failed: {}',
+        'pdf_mixed_type_warning': 'Cannot add PDF and image files at the same time\nPlease clear the list first or keep file types consistent',
 
         # Hash Checker
         'hash_file_group': 'File Selection',
