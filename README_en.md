@@ -78,9 +78,10 @@ DeskHelperGUI is a desktop office auxiliary tool that provides various quick and
 
 ### 2026.6.24 R6
 
-**#02**
-- Added PDF tool - Convert to Word function
-- Moved configuration file save path
+**#04**
+- Added PDF tool - Image to PDF format
+- Moved PDF content to PDF tool
+- Optimized file addition logic in PDF tool
 
 See [CHANGELOG.md](https://github.com/LisseldeE/DeskHelperGUI/blob/main/CHANGELOG.md) for details
 

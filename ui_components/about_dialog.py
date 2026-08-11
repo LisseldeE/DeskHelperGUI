@@ -25,7 +25,7 @@ from ui_components.clickable_label import ClickableLabel
 
 # 项目信息
 APP_NAME = "DeskHelperGUI"
-APP_VERSION = "R6.3"
+APP_VERSION = "R6.4"
 APP_AUTHOR = "Lisselde_E"
 APP_AUTHOR_LINK = "https://lisseldee.github.io/#4"  # 作者主页链接
 

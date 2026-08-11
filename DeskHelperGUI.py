@@ -32,7 +32,7 @@ from i18n import set_language, t, get_i18n
 
 # 项目信息
 APP_NAME = "DeskHelperGUI"
-APP_VERSION = "R6.3"
+APP_VERSION = "R6.4"
 APP_AUTHOR = "Lisselde_E"
 APP_REPO = "LisseldeE/DeskHelperGUI"
 

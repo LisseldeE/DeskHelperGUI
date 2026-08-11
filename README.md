@@ -78,9 +78,10 @@ DeskHelperGUI 是一款桌面办公辅助工具，提供多种快捷实用功能
 
 ### 2026.6.24 R6
 
-**#02**
-- 新增PDF工具-转为word功能
-- 移动了配置文件保存路径
+**#04**
+- 新增：PDF工具-图片转PDF
+- 优化：“格式转换”中PDF相关内容移动至“PDF工具”
+- 优化：“PDF工具”中文件添加逻辑
 
 详见 [更新日志](https://github.com/LisseldeE/DeskHelperGUI/blob/main/CHANGELOG.md)
 
