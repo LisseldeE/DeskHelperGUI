@@ -6,7 +6,7 @@ DeskHelperGUI is a desktop office auxiliary tool that provides various quick and
 
 ## Project Screenshots
 
-![Project Screenshots](https://lisseldee.github.io/images/webp/3-1.webp)
+![Project Screenshots](https://lisseldee.github.io/assets/images/webp/3-1.webp)
 
 ## Project Information
 

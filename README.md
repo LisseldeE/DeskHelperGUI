@@ -6,7 +6,7 @@ DeskHelperGUI 是一款桌面办公辅助工具，提供多种快捷实用功能
 
 ## 项目截图
 
-![项目截图](https://lisseldee.github.io/images/webp/3-1.webp)
+![项目截图](https://lisseldee.github.io/assets/images/webp/3-1.webp)
 
 ## 项目信息
 
