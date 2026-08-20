@@ -5,7 +5,7 @@ DeskHelperGUI 关于对话框
 """
 
 import urllib.request
-import json
+import ssl
 import re
 import os
 
@@ -33,9 +33,9 @@ APP_AUTHOR_LINK = "https://lisseldee.github.io/#4"  # 作者主页链接
 GITHUB_REPO = "LisseldeE/DeskHelperGUI"
 GITEE_REPO = "Lisselde_E/DeskHelperGUI"
 
-# API 端点
-GITHUB_API = f"https://api.github.com/repos/{GITHUB_REPO}/tags"
-GITEE_API = f"https://gitee.com/api/v5/repos/{GITEE_REPO}/tags"
+# 版本号托管于 GitHub Pages 纯文本文件，避免 raw 外链滥用/API tags 频率限制
+UPDATE_URL = "https://lisseldee.github.io/version/deskhelpergui"
+# 下载落地页（按语言区分，保持不变）
 GITHUB_RELEASES = f"https://github.com/{GITHUB_REPO}/releases"
 GITEE_RELEASES = f"https://gitee.com/{GITEE_REPO}/releases"
 
@@ -51,6 +51,12 @@ class AboutDialog(QDialog):
         # 移除右上角的问号按钮
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowContextHelpButtonHint)
         self.setFixedSize(400, 300)
+
+        # SSL 上下文（避免 SSL 证书校验错误导致无法更新）
+        self.ssl_context = ssl.create_default_context()
+        self.ssl_context.check_hostname = False
+        self.ssl_context.verify_mode = ssl.CERT_NONE
+
         self._init_ui()
 
     def _init_ui(self):
@@ -201,127 +207,119 @@ class AboutDialog(QDialog):
             return (major, minor)
         return None
 
-    def _check_update(self):
-        """检查更新（根据语言选择 API 源）"""
-        checking_text = t('about_check_update')
+    def _get_latest_version(self):
+        """从 GitHub Pages 纯文本文件拉取最新版本号
+        返回值: (版本号字符串, 错误信息字符串) 元组
+            成功时: ("R6.4", None)
+            失败时: (None, "错误描述")
+        """
+        req = urllib.request.Request(UPDATE_URL)
+        req.add_header('User-Agent', APP_NAME)
+
         try:
-            # 根据语言选择 API 端点
-            if self.lang == 'zh':
-                api_url = GITEE_API
-                releases_url = GITEE_RELEASES
-            else:
-                api_url = GITHUB_API
-                releases_url = GITHUB_RELEASES
-
-            # 获取仓库的 tags 列表
-            req = urllib.request.Request(api_url)
-            req.add_header('User-Agent', APP_NAME)
-
-            with urllib.request.urlopen(req, timeout=10) as response:
-                data = json.loads(response.read().decode())
-
-            if not data:
-                QMessageBox.information(self, checking_text, t('about_no_tags'))
-                return
-
-            # 遍历所有 tags，找到版本号最大的那个
-            latest_tag = None
-            latest_version = None
-            
-            for tag in data:
-                tag_name = tag.get('name', '')
-                parsed = self._parse_version(tag_name)
-                if parsed is not None and (latest_version is None or parsed > latest_version):
-                    latest_version = parsed
-                    latest_tag = tag_name
-
-            if latest_tag is None:
-                QMessageBox.warning(self, checking_text, t('about_remote_parse_error'))
-                return
-
-            # 解析当前版本号
-            current_version = self._parse_version(APP_VERSION)
-            if current_version is None:
-                QMessageBox.warning(self, checking_text, t('about_parse_error'))
-                return
-
-            # 比较版本号
-            if latest_version > current_version:
-                # 发现新版本
-                msg_box = QMessageBox(self)
-                msg_box.setWindowTitle(checking_text)
-                msg_box.setText(t('about_new_version', latest_tag))
-                msg_box.setIcon(QMessageBox.NoIcon)
-                msg_box.setStyleSheet("""
-                    QMessageBox {
-                        font-size: 11px;
-                    }
-                    QMessageBox QLabel {
-                        color: #495057;
-                        font-size: 11px;
-                        padding: 10px;
-                    }
-                """)
-
-                # 自定义按钮
-                yes_btn = msg_box.addButton(t('about_yes'), QMessageBox.YesRole)
-                no_btn = msg_box.addButton(t('about_no'), QMessageBox.NoRole)
-
-                # 绿色"是"按钮
-                yes_btn.setStyleSheet("""
-                    QPushButton {
-                        background-color: #51cf66;
-                        color: white;
-                        border: none;
-                        border-radius: 6px;
-                        padding: 8px 24px;
-                        min-width: 80px;
-                        font-size: 11px;
-                    }
-                    QPushButton:hover {
-                        background-color: #40c057;
-                    }
-                """)
-
-                # 红色"否"按钮
-                no_btn.setStyleSheet("""
-                    QPushButton {
-                        background-color: #ff6b6b;
-                        color: white;
-                        border: none;
-                        border-radius: 6px;
-                        padding: 8px 24px;
-                        min-width: 80px;
-                        font-size: 11px;
-                    }
-                    QPushButton:hover {
-                        background-color: #fa5252;
-                    }
-                """)
-
-                msg_box.exec_()
-
-                if msg_box.clickedButton() == yes_btn:
-                    QDesktopServices.openUrl(QUrl(releases_url))
-            else:
-                # 已是最新版本
-                msg_box = QMessageBox(self)
-                msg_box.setWindowTitle(checking_text)
-                msg_box.setText(t('about_latest'))
-                msg_box.setIcon(QMessageBox.NoIcon)
-                msg_box.setStyleSheet("""
-                    QMessageBox {
-                        font-size: 11px;
-                    }
-                    QMessageBox QLabel {
-                        color: #495057;
-                        font-size: 11px;
-                        padding: 10px;
-                    }
-                """)
-                msg_box.exec_()
-
-        except urllib.error.URLError as e:
-            QMessageBox.warning(self, checking_text, t('about_network_error', str(e)))
+            with urllib.request.urlopen(req, timeout=15, context=self.ssl_context) as response:
+                body = response.read().decode('utf-8').strip()
+            # io 文件为 R 前缀四段（如 R6.4.0.0），本程序使用二段 RV.X，
+            # 提取前两段（后两段固定 .0.0，忽略）。
+            match = re.match(r'R(\d+)(?:\.(\d+))?', body)
+            if not match:
+                return None, None
+            return f"R{match.group(1)}.{match.group(2) or 0}", None
         except Exception as e:
-            QMessageBox.warning(self, checking_text, t('about_check_failed', str(e)))
+            return None, str(e)
+
+    def _check_update(self):
+        """检查更新（从 github.io 拉取版本号，下载落地页按语言区分）"""
+        checking_text = t('about_check_update')
+
+        # 拉取远程最新版本
+        latest, err = self._get_latest_version()
+        if not latest:
+            QMessageBox.warning(self, checking_text, err or t('about_remote_parse_error'))
+            return
+
+        # 解析当前版本号
+        current_version = self._parse_version(APP_VERSION)
+        if current_version is None:
+            QMessageBox.warning(self, checking_text, t('about_parse_error'))
+            return
+
+        # 比较版本号
+        latest_version = self._parse_version(latest)
+        if latest_version is not None and latest_version > current_version:
+            # 下载落地页按语言区分（中文 Gitee / 其他 GitHub）
+            releases_url = GITEE_RELEASES if self.lang == 'zh' else GITHUB_RELEASES
+
+            # 发现新版本
+            msg_box = QMessageBox(self)
+            msg_box.setWindowTitle(checking_text)
+            msg_box.setText(t('about_new_version', latest))
+            msg_box.setIcon(QMessageBox.NoIcon)
+            msg_box.setStyleSheet("""
+                QMessageBox {
+                    font-size: 11px;
+                }
+                QMessageBox QLabel {
+                    color: #495057;
+                    font-size: 11px;
+                    padding: 10px;
+                }
+            """)
+
+            # 自定义按钮
+            yes_btn = msg_box.addButton(t('about_yes'), QMessageBox.YesRole)
+            no_btn = msg_box.addButton(t('about_no'), QMessageBox.NoRole)
+
+            # 绿色"是"按钮
+            yes_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: #51cf66;
+                    color: white;
+                    border: none;
+                    border-radius: 6px;
+                    padding: 8px 24px;
+                    min-width: 80px;
+                    font-size: 11px;
+                }
+                QPushButton:hover {
+                    background-color: #40c057;
+                }
+            """)
+
+            # 红色"否"按钮
+            no_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: #ff6b6b;
+                    color: white;
+                    border: none;
+                    border-radius: 6px;
+                    padding: 8px 24px;
+                    min-width: 80px;
+                    font-size: 11px;
+                }
+                QPushButton:hover {
+                    background-color: #fa5252;
+                }
+            """)
+
+            msg_box.exec_()
+
+            if msg_box.clickedButton() == yes_btn:
+                QDesktopServices.openUrl(QUrl(releases_url))
+        else:
+            # 已是最新版本
+            msg_box = QMessageBox(self)
+            msg_box.setWindowTitle(checking_text)
+            msg_box.setText(t('about_latest'))
+            msg_box.setIcon(QMessageBox.NoIcon)
+            msg_box.setStyleSheet("""
+                QMessageBox {
+                    font-size: 11px;
+                }
+                QMessageBox QLabel {
+                    color: #495057;
+                    font-size: 11px;
+                    padding: 10px;
+                }
+            """)
+            msg_box.exec_()
