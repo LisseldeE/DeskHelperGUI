@@ -3,6 +3,7 @@ __pycache__/
 output/
 标记文件/
 install_exe/
+nuitka/
 
 *.exe
 *.json

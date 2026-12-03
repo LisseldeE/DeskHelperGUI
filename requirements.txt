@@ -1,0 +1,15 @@
+PyQt5>=5.15.11
+Pillow>=10.0.0
+pandas>=2.0.0
+openpyxl>=3.1.0
+PyMuPDF>=1.23.0
+pdf2docx>=0.5.8
+pdfplumber>=0.10.0
+python-docx>=0.8.11
+cryptography>=41.0.0
+qrcode[pil]>=7.4.2
+python-barcode>=0.15.1
+pyzbar>=0.1.9
+py7zr>=0.20.0
+pyzipper>=0.3.6
+nuitka>=4.4
